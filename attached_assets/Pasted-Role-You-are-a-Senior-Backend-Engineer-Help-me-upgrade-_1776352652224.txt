@@ -1,0 +1,85 @@
+Role: You are a Senior Backend Engineer. Help me upgrade my project "VeriFake" from a dummy model to a real AI ensemble using the code provided below.
+
+Task 1: Update model.py
+Please replace the entire content of model.py with this code. It uses transformers and torch to load two real AI models and averages their predictions.
+
+Python
+import torch
+from transformers import AutoProcessor, AutoModelForImageClassification
+from PIL import Image
+import numpy as np
+import cv2
+import os
+from scipy.special import softmax
+
+device = torch.device("cpu")
+
+def load_model(path=None):
+    models_info = []
+    # Model 1: General AI Detector
+    try:
+        m1_name = "umm-maybe/ai-image-detector"
+        models_info.append({
+            "name": m1_name,
+            "model": AutoModelForImageClassification.from_pretrained(m1_name).to(device),
+            "processor": AutoProcessor.from_pretrained(m1_name),
+            "id": "model1"
+        })
+    except Exception as e: print(f"Error Model 1: {e}")
+
+    # Model 2: SDXL Specific Detector
+    try:
+        m2_name = "Organika/sdxl-detector"
+        models_info.append({
+            "name": m2_name,
+            "model": AutoModelForImageClassification.from_pretrained(m2_name).to(device),
+            "processor": AutoProcessor.from_pretrained(m2_name),
+            "id": "model2"
+        })
+    except Exception as e: print(f"Error Model 2: {e}")
+    return models_info
+
+def extract_frames_from_video(video_path, max_frames=5):
+    frames = []
+    cap = cv2.VideoCapture(video_path)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 1
+    interval = max(1, int(fps)) 
+    count = 0
+    while len(frames) < max_frames:
+        ret, frame = cap.read()
+        if not ret: break
+        if count % interval == 0:
+            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            frames.append(Image.fromarray(frame_rgb))
+        count += 1
+    cap.release()
+    return frames
+
+def predict_image(models_info, image_pil):
+    class_labels = ["Real", "AI"]
+    all_probs = []
+    for m in models_info:
+        inputs = m["processor"](images=image_pil, return_tensors="pt").to(device)
+        with torch.no_grad():
+            outputs = m["model"](**inputs)
+        probs = softmax(outputs.logits.cpu().numpy(), axis=1)[0]
+        all_probs.append(probs)
+    avg_probs = np.mean(all_probs, axis=0)
+    label_idx = np.argmax(avg_probs)
+    verdict = class_labels[label_idx].upper()
+    confidence = float(avg_probs[label_idx])
+    reason = "Ensemble analysis detected synthetic pixel patterns." if verdict == "AI" else "Pixel textures align with authentic photography."
+    return verdict, confidence, reason, None
+
+def predict_video(models_info, video_path):
+    frames = extract_frames_from_video(video_path)
+    if not frames: return "ERROR", 0, "Could not read video", None
+    results = [1 if predict_image(models_info, f)[0] == "AI" else 0 for f in frames]
+    is_fake = (sum(results) / len(results)) > 0.5
+    verdict = "FAKE" if is_fake else "REAL"
+    return verdict, 0.85, f"Majority vote on {len(frames)} frames suggests {verdict}.", None
+Task 2: Update main.py
+Please update main.py to initialize models_list = load_model() once on startup and use the updated predict_image and predict_video signatures. Ensure CORS is enabled for the Streamlit frontend.
+
+Task 3: Shell Setup
+Finally, please provide the exact pip install command I need to run in the Shell to make sure all dependencies for these models are installed.

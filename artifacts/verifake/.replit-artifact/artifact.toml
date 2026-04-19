@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "VeriFake"
+version = "1.0.0"
+id = "artifacts/verifake"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25036
+
+[services.development]
+run = "pnpm --filter @workspace/verifake run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/verifake", "run", "build" ]
+publicDir = "artifacts/verifake/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25036"
+BASE_PATH = "/"
